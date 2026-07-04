@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML4IoT — Carry Marks Checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:        #10221F;
+    --paper:      #F2F6F4;
+    --panel:      #FFFFFF;
+    --line:       #D7E2DE;
+    --signal:     #0E9E8C;
+    --signal-dim: #CDEAE4;
+    --amber:      #E8A33D;
+    --amber-dim:  #FBEBD1;
+    --red:        #C24B3F;
+    --muted:      #5C716C;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0; padding:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  body{
+    min-height:100vh;
+    background-image:
+      radial-gradient(circle, rgba(14,158,140,0.10) 1px, transparent 1.4px);
+    background-size: 22px 22px;
+    background-position: -6px -6px;
+    display:flex;
+    justify-content:center;
+    padding: 40px 16px 64px;
+  }
+
+  .wrap{ width:100%; max-width:480px; }
+
+  /* ---------- header ---------- */
+  .eyebrow{
+    display:flex; align-items:center; gap:8px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--signal); font-weight:600;
+    margin-bottom:10px;
+  }
+  .eyebrow .dot{
+    width:7px; height:7px; border-radius:50%;
+    background:var(--signal);
+    box-shadow:0 0 0 3px var(--signal-dim);
+  }
+  .course-line{
+    font-size:13px;
+    color:var(--muted);
+    margin:0 0 16px;
+    font-weight:500;
+  }
+  h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size: 30px;
+    line-height:1.15;
+    margin: 0 0 8px;
+    letter-spacing:-0.01em;
+  }
+  .sub{
+    color:var(--muted);
+    font-size:14.5px;
+    line-height:1.55;
+    margin:0 0 28px;
+    max-width:38ch;
+  }
+
+  /* ---------- lookup panel ---------- */
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:22px;
+    box-shadow: 0 1px 2px rgba(16,34,31,0.04);
+  }
+
+  label.field-label{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:8px;
+  }
+
+  .input-row{ display:flex; gap:10px; }
+
+  #idInput{
+    flex:1; min-width:0;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:16px; font-weight:500;
+    letter-spacing:.03em;
+    color:var(--ink);
+    background:var(--paper);
+    border:1.5px solid var(--line);
+    border-radius:9px;
+    padding:12px 14px;
+    outline:none;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  #idInput::placeholder{ color:#9AACA7; font-weight:400; letter-spacing:.02em;}
+  #idInput:focus{
+    border-color:var(--signal);
+    background:#fff;
+  }
+  #idInput:focus-visible{
+    box-shadow: 0 0 0 3px var(--signal-dim);
+  }
+
+  #checkBtn{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:600;
+    font-size:15px;
+    color:#fff;
+    background:var(--signal);
+    border:none;
+    border-radius:9px;
+    padding:0 20px;
+    cursor:pointer;
+    transition: background .15s ease, transform .05s ease;
+    white-space:nowrap;
+  }
+  #checkBtn:hover{ background:#0C8A7A; }
+  #checkBtn:active{ transform: scale(0.97); }
+  #checkBtn:focus-visible{ box-shadow: 0 0 0 3px var(--signal-dim); }
+
+  .hint{
+    font-size:12.5px;
+    color:#8A9C97;
+    margin:10px 2px 0;
+  }
+
+  /* ---------- result area ---------- */
+  #resultArea{ margin-top:18px; }
+
+  .msg{
+    border-radius:12px;
+    padding:16px 18px;
+    font-size:14px;
+    line-height:1.5;
+    display:none;
+  }
+  .msg.show{ display:block; }
+  .msg-empty{
+    border:1.5px dashed var(--line);
+    color:var(--muted);
+    background:transparent;
+  }
+  .msg-error{
+    background: #FBEAE7;
+    border:1px solid #F0C7BF;
+    color: var(--red);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+  }
+
+  .card{
+    display:none;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:22px 22px 20px;
+    animation: rise .38s ease both;
+  }
+  .card.show{ display:block; }
+
+  @keyframes rise{
+    from{ opacity:0; transform: translateY(8px); }
+    to{ opacity:1; transform: translateY(0); }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .card{ animation:none; }
+  }
+
+  .stu-row{
+    display:flex; justify-content:space-between; align-items:flex-start;
+    gap:10px;
+    padding-bottom:16px;
+    margin-bottom:16px;
+    border-bottom:1px dashed var(--line);
+  }
+  .stu-name{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:18px;
+    line-height:1.3;
+  }
+  .stu-meta{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--muted);
+    margin-top:4px;
+  }
+  .status-chip{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--signal);
+    background:var(--signal-dim);
+    border-radius:999px;
+    padding:5px 10px;
+    white-space:nowrap;
+    margin-top:2px;
+  }
+
+  .readout{ margin-bottom:14px; }
+  .readout:last-of-type{ margin-bottom:0; }
+  .readout-top{
+    display:flex; justify-content:space-between; align-items:baseline;
+    margin-bottom:6px;
+  }
+  .readout-label{
+    font-size:13px;
+    font-weight:500;
+    color:var(--ink);
+  }
+  .readout-value{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    color:var(--muted);
+  }
+  .readout-value b{ color:var(--ink); font-size:14px; }
+
+  .bar-track{
+    height:8px;
+    border-radius:5px;
+    background:var(--paper);
+    border:1px solid var(--line);
+    overflow:hidden;
+  }
+  .bar-fill{
+    height:100%;
+    border-radius:5px;
+    background: linear-gradient(90deg, var(--signal), #38C6B0);
+    width:0%;
+    transition: width .7s cubic-bezier(.2,.8,.2,1);
+  }
+
+  .total-block{
+    margin-top:18px;
+    padding-top:16px;
+    border-top:1px solid var(--line);
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .total-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--muted);
+  }
+  .total-value{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:30px;
+    color:var(--ink);
+  }
+  .total-value span{
+    font-size:15px;
+    font-weight:500;
+    color:var(--muted);
+  }
+
+  /* good luck note */
+  .goodluck{
+    display:none;
+    margin-top:16px;
+    align-items:center;
+    gap:12px;
+    background: var(--amber-dim);
+    border:1px solid #EFD6A0;
+    border-radius:12px;
+    padding:14px 16px;
+    animation: rise .4s ease .1s both;
+  }
+  .goodluck.show{ display:flex; }
+  @media (prefers-reduced-motion: reduce){ .goodluck{ animation:none; } }
+  .goodluck-icon{
+    flex:none;
+    width:34px; height:34px;
+    border-radius:50%;
+    background:var(--amber);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .goodluck-icon svg{ width:18px; height:18px; }
+  .goodluck-text b{
+    display:block;
+    font-family:'Space Grotesk', sans-serif;
+    font-size:14.5px;
+    color:#5A3E12;
+    margin-bottom:2px;
+  }
+  .goodluck-text span{
+    font-size:12.5px;
+    color:#7A5B22;
+    line-height:1.4;
+  }
+
+  footer{
+    text-align:center;
+    font-size:11.5px;
+    color:#9AACA7;
+    margin-top:26px;
+    font-family:'IBM Plex Mono', monospace;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="eyebrow"><span class="dot"></span>Machine Learning for IoT &middot; Sections 2 &amp; 3</div>
+  <p class="course-line">Dr. Abdulraqeb Alhammadi</p>
+  <h1>Check your carry marks</h1>
+  <p class="sub">Enter your Student ID to see your Quiz, Project&nbsp;1 and Project&nbsp;2 marks before the final exam.</p>
+
+  <div class="panel">
+    <label class="field-label" for="idInput">Student ID</label>
+    <div class="input-row">
+      <input id="idInput" type="text" placeholder="e.g. A24AI0002" autocomplete="off" spellcheck="false">
+      <button id="checkBtn">Check</button>
+    </div>
+    <p class="hint">Not case sensitive — you can type it exactly as printed on your student card.</p>
+  </div>
+
+  <div id="resultArea" aria-live="polite">
+
+    <div id="emptyMsg" class="msg msg-empty show">
+      Enter your Student ID above to see your marks.
+    </div>
+
+    <div id="errorMsg" class="msg msg-error">
+      We couldn't find that Student ID. Double-check the number and try again — if it still doesn't show up, contact your instructor.
+    </div>
+
+    <div id="resultCard" class="card">
+      <div class="stu-row">
+        <div>
+          <div class="stu-name" id="outName">—</div>
+          <div class="stu-meta" id="outMeta">—</div>
+        </div>
+        <div class="status-chip">On record</div>
+      </div>
+
+      <div class="readout">
+        <div class="readout-top">
+          <span class="readout-label">Quiz</span>
+          <span class="readout-value"><b id="quizVal">0</b> / 10</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="quizBar"></div></div>
+      </div>
+
+      <div class="readout">
+        <div class="readout-top">
+          <span class="readout-label">Project 1</span>
+          <span class="readout-value"><b id="p1Val">0</b> / 25</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="p1Bar"></div></div>
+      </div>
+
+      <div class="readout">
+        <div class="readout-top">
+          <span class="readout-label">Project 2</span>
+          <span class="readout-value"><b id="p2Val">0</b> / 35</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="p2Bar"></div></div>
+      </div>
+
+      <div class="total-block">
+        <span class="total-label">Total carry marks</span>
+        <span class="total-value"><span id="totalVal">0</span><span> / 70</span></span>
+      </div>
+    </div>
+
+    <div id="goodluck" class="goodluck">
+      <div class="goodluck-icon">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2L14.5 8.5L21 9L16 13.5L17.5 20L12 16.5L6.5 20L8 13.5L3 9L9.5 8.5L12 2Z" fill="#5A3E12"/>
+        </svg>
+      </div>
+      <div class="goodluck-text">
+        <b>Good luck for the final exam!</b>
+        <span>Keep this steady effort going — you've got this.</span>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>Machine Learning for IoT &middot; Marks shown are unofficial and for your reference only</footer>
+</div>
+
+<script>
+  const STUDENTS = [{"id": "A24AI0002", "name": "OSAMA ALCHIKH WARAK", "section": 3, "quiz": 10.0, "p1": 24.0, "p2": 32.0, "total": 66.0}, {"id": "A24AI0006", "name": "ADAM HARRAZ BIN HAZRUL", "section": 2, "quiz": 10.0, "p1": 24.0, "p2": 34.0, "total": 68.0}, {"id": "A24AI0008", "name": "AHMAD IRFAN JOHAN BIN MAZLAN", "section": 3, "quiz": 10.0, "p1": 24.0, "p2": 32.0, "total": 66.0}, {"id": "A24AI0010", "name": "AIMAN WAFI BIN BADARUL MUKRIM", "section": 2, "quiz": 10.0, "p1": 23.5, "p2": 32.0, "total": 65.5}, {"id": "A24AI0011", "name": "AKMA IZZUDDIN BIN AZMAN", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 32.0, "total": 65.0}, {"id": "A24AI0012", "name": "ALIA WAJEEHA BINTI KHAIRUL HIZAM", "section": 3, "quiz": 10.0, "p1": 23.5, "p2": 35.0, "total": 68.5}, {"id": "A24AI0014", "name": "AMIL HAKIM BIN ANUAR", "section": 3, "quiz": 9.8, "p1": 24.0, "p2": 32.0, "total": 65.8}, {"id": "A24AI0016", "name": "AMIR ASYRAAF BIN ZAINAL ABIDIN", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 30.0, "total": 63.0}, {"id": "A24AI0017", "name": "AMIROL AQASHAH BIN AHMAD JUHAIRIMI", "section": 2, "quiz": 9.8, "p1": 23.0, "p2": 34.0, "total": 66.8}, {"id": "A24AI0022", "name": "CHENG HAO WEN", "section": 3, "quiz": 10.0, "p1": 24.0, "p2": 30.0, "total": 64.0}, {"id": "A24AI0024", "name": "DAKSHINA NARRAYANA A/L SELVAVINAYAGAM", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 32.0, "total": 65.0}, {"id": "A24AI0025", "name": "EMER IZZANIE BIN AZHARI", "section": 2, "quiz": 10.0, "p1": 23.5, "p2": 34.0, "total": 67.5}, {"id": "A24AI0028", "name": "FAQIHAH HUMAIRA' BINTI MUHAMMAD FIRHAT", "section": 3, "quiz": 9.6, "p1": 23.5, "p2": 35.0, "total": 68.1}, {"id": "A24AI0031", "name": "HARRIS MUHAMMAD BIN HAMIDI", "section": 2, "quiz": 10.0, "p1": 23.5, "p2": 34.0, "total": 67.5}, {"id": "A24AI0032", "name": "HASNAWI IMRAN BIN MOHD SAIDI", "section": 3, "quiz": 10.0, "p1": 23.5, "p2": 30.0, "total": 63.5}, {"id": "A24AI0033", "name": "HAZIEQ AIMAN BIN HAMIZI", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 32.0, "total": 65.0}, {"id": "A24AI0035", "name": "JAGADESH", "section": 3, "quiz": 10.0, "p1": 23.5, "p2": 30.0, "total": 63.5}, {"id": "A24AI0037", "name": "KANESH A/L SHANKER", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 28.0, "total": 61.0}, {"id": "A24AI0042", "name": "KIRTHIGGAN A/L SARAVANAN", "section": 2, "quiz": 10.0, "p1": 23.5, "p2": 32.0, "total": 65.5}, {"id": "A24AI0046", "name": "MOHAMAD AFIQ IKMAL BIN MOHD ROSLAN", "section": 3, "quiz": 10.0, "p1": 23.5, "p2": 32.0, "total": 65.5}, {"id": "A24AI0047", "name": "MOHAMAD KHAMSAH BIN MOHAMAD NAFIS", "section": 2, "quiz": 9.4, "p1": 24.0, "p2": 34.0, "total": 67.4}, {"id": "A24AI0048", "name": "MOHAMED ZARIF BIN ZAHIDIN", "section": 3, "quiz": 9.4, "p1": 23.5, "p2": 30.0, "total": 62.9}, {"id": "A24AI0049", "name": "MUHAMAD NAFIZ BIN MUHAMAD SHUKRI", "section": 2, "quiz": 10.0, "p1": 22.5, "p2": 34.0, "total": 66.5}, {"id": "A24AI0050", "name": "MUHAMMAD ADAM ISKANDAR BIN MUHAMMAD REDZUAN", "section": 2, "quiz": 10.0, "p1": 24.0, "p2": 34.0, "total": 68.0}, {"id": "A24AI0053", "name": "MUHAMMAD DANISH ZARIF BIN SYAZRIE ADLEY", "section": 2, "quiz": 10.0, "p1": 24.0, "p2": 34.0, "total": 68.0}, {"id": "A24AI0054", "name": "MUHAMMAD FARIS HAZIQ BIN MOHD FARDZLEISHAM", "section": 3, "quiz": 8.4, "p1": 23.5, "p2": 32.0, "total": 63.9}, {"id": "A24AI0055", "name": "MUHAMMAD FARKHIN BIN ABD BASER", "section": 3, "quiz": 10.0, "p1": 23.5, "p2": 32.0, "total": 65.5}, {"id": "A24AI0056", "name": "MUHAMMAD HASSAN NAE'IM BIN NORIZAN", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 32.0, "total": 65.0}, {"id": "A24AI0058", "name": "MUHAMMAD ILHAM BIN MUSTAFA KAMAL", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 32.0, "total": 65.0}, {"id": "A24AI0059", "name": "MUHAMMAD ISBULLAH BIN MD HAMBALI", "section": 3, "quiz": 9.0, "p1": 23.5, "p2": 30.0, "total": 62.5}, {"id": "A24AI0060", "name": "MUHAMMAD ISKANDAR ZULKARNAIN BIN MOHAMAD KAMARUL", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 32.0, "total": 65.0}, {"id": "A24AI0064", "name": "MUHAMMAD SAFRUL BIN ROSLI", "section": 3, "quiz": 9.8, "p1": 24.0, "p2": 30.0, "total": 63.8}, {"id": "A24AI0069", "name": "NAZMI BIN SIDEK", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 30.0, "total": 63.0}, {"id": "A24AI0070", "name": "NIK MUHAMMAD FARIS BIN NIK ZAKI", "section": 2, "quiz": 10.0, "p1": 22.5, "p2": 32.0, "total": 64.5}, {"id": "A24AI0071", "name": "NIK MUHAMMAD MUQRI HAZIM BIN NIK NOR AHMARIZAM", "section": 2, "quiz": 10.0, "p1": 22.5, "p2": 32.0, "total": 64.5}, {"id": "A24AI0072", "name": "NIVEESHANA A/L BALACHANDRAN", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 28.0, "total": 61.0}, {"id": "A24AI0075", "name": "NUR ASYURA BINTI MOHD ANWAR", "section": 2, "quiz": 10.0, "p1": 23.5, "p2": 35.0, "total": 68.5}, {"id": "A24AI0084", "name": "RISIKESAN A/L YOGESWARAN", "section": 2, "quiz": 10.0, "p1": 23.5, "p2": 32.0, "total": 65.5}, {"id": "A24AI0086", "name": "SAVEETHA SHREE A/P SURESH", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 32.0, "total": 65.0}, {"id": "A24AI0087", "name": "SHAMALAN A/L VELLU THAVAR", "section": 2, "quiz": 10.0, "p1": 23.5, "p2": 28.0, "total": 61.5}, {"id": "A24AI0088", "name": "SHIRLYN SIEW YU JYE", "section": 2, "quiz": 10.0, "p1": 23.5, "p2": 35.0, "total": 68.5}, {"id": "A24AI0092", "name": "VIROCCHAN A/L S.ELANKOVEN", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 28.0, "total": 61.0}, {"id": "A24AI0098", "name": "AREESHA NABILA BINTI DICK HILMI", "section": 3, "quiz": 9.8, "p1": 23.5, "p2": 35.0, "total": 68.3}, {"id": "A24AI0099", "name": "ARYL BIN ZULKIFLEE", "section": 2, "quiz": 10.0, "p1": 22.5, "p2": 32.0, "total": 64.5}, {"id": "A24AI0110", "name": "LAILA SUHAILA BINTI MOHD FARIZOL", "section": 3, "quiz": 10.0, "p1": 23.5, "p2": 30.0, "total": 63.5}, {"id": "A24AI0112", "name": "MUHAMMAD AMIR REDZUAN BIN SUPRI", "section": 3, "quiz": 10.0, "p1": 23.5, "p2": 30.0, "total": 63.5}, {"id": "A24AI0113", "name": "MUHAMMAD IMAN HAKIMI BIN ABU SUPIAN", "section": 3, "quiz": 10.0, "p1": 23.5, "p2": 30.0, "total": 63.5}, {"id": "A24AI0114", "name": "MUHAMMAD UWAIS BIN ZULKARNAIN", "section": 3, "quiz": 10.0, "p1": 23.5, "p2": 34.0, "total": 67.5}, {"id": "A24AI0115", "name": "MUHAMMAD ZARUL HAZMAN BIN ABD HALIM", "section": 2, "quiz": 10.0, "p1": 23.0, "p2": 34.0, "total": 67.0}, {"id": "A24AI0117", "name": "NUR NADSYUHA BINTI MUSTAFA", "section": 3, "quiz": 10.0, "p1": 23.5, "p2": 35.0, "total": 68.5}, {"id": "A24AI0119", "name": "RYAN ANG JUN YAU", "section": 3, "quiz": 10.0, "p1": 23.5, "p2": 30.0, "total": 63.5}, {"id": "A24AI0122", "name": "TEY YU YANG", "section": 2, "quiz": 10.0, "p1": 22.5, "p2": 34.0, "total": 66.5}, {"id": "A24AI4002", "name": "OMAR AHMED HASSAN HEWILA", "section": 3, "quiz": 10.0, "p1": 24.0, "p2": 32.0, "total": 66.0}, {"id": "A24AI4005", "name": "MUHANNAD MUSTAFA JABRIL MUSTAFA ABUZAID", "section": 3, "quiz": 10.0, "p1": 23.0, "p2": 32.0, "total": 65.0}, {"id": "A24AI4007", "name": "ABOBAKR AHMED HASSAN MOHAMED HEWILA", "section": 3, "quiz": 10.0, "p1": 23.0, "p2": 32.0, "total": 65.0}, {"id": "A24AI4009", "name": "ZHANG JIAHAO", "section": 3, "quiz": 10.0, "p1": 20.5, "p2": 28.0, "total": 58.5}, {"id": "A24AI4010", "name": "CHEN MUYUAN", "section": 3, "quiz": 10.0, "p1": 24.5, "p2": 28.0, "total": 62.5}, {"id": "A24AI4011", "name": "AHMED ELSAYED IBRAHIM ABDELNABY ABDALLAH", "section": 3, "quiz": 10.0, "p1": 24.0, "p2": 32.0, "total": 66.0}, {"id": "A24AI4012", "name": "WANG JINGXIN", "section": 3, "quiz": 9.8, "p1": 20.5, "p2": 28.0, "total": 58.3}];
+
+  const byId = {};
+  STUDENTS.forEach(s => { byId[s.id.toUpperCase()] = s; });
+
+  const idInput   = document.getElementById('idInput');
+  const checkBtn  = document.getElementById('checkBtn');
+  const emptyMsg  = document.getElementById('emptyMsg');
+  const errorMsg  = document.getElementById('errorMsg');
+  const card      = document.getElementById('resultCard');
+  const goodluck  = document.getElementById('goodluck');
+
+  function fmt(n){
+    return (Math.round(n * 10) / 10).toString();
+  }
+
+  function hideAll(){
+    emptyMsg.classList.remove('show');
+    errorMsg.classList.remove('show');
+    card.classList.remove('show');
+    goodluck.classList.remove('show');
+  }
+
+  function showEmpty(){
+    hideAll();
+    emptyMsg.classList.add('show');
+  }
+
+  function showError(){
+    hideAll();
+    errorMsg.classList.add('show');
+  }
+
+  function showResult(s){
+    hideAll();
+
+    document.getElementById('outName').textContent = s.name;
+    document.getElementById('outMeta').textContent = s.id + '  ·  Section ' + s.section;
+
+    document.getElementById('quizVal').textContent = fmt(s.quiz);
+    document.getElementById('p1Val').textContent   = fmt(s.p1);
+    document.getElementById('p2Val').textContent   = fmt(s.p2);
+    document.getElementById('totalVal').textContent = fmt(s.total);
+
+    card.classList.add('show');
+    goodluck.classList.add('show');
+
+    // animate bars after layout settles
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        document.getElementById('quizBar').style.width = (s.quiz / 10 * 100) + '%';
+        document.getElementById('p1Bar').style.width   = (s.p1 / 25 * 100) + '%';
+        document.getElementById('p2Bar').style.width   = (s.p2 / 35 * 100) + '%';
+      });
+    });
+  }
+
+  function runLookup(){
+    const raw = idInput.value.trim().toUpperCase();
+    if(!raw){
+      showEmpty();
+      return;
+    }
+    const s = byId[raw];
+    if(s){
+      showResult(s);
+    } else {
+      showError();
+    }
+  }
+
+  checkBtn.addEventListener('click', runLookup);
+  idInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter'){ runLookup(); }
+  });
+
+  showEmpty();
+</script>
+
+</body>
+</html>
